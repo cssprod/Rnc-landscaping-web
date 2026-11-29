@@ -15,7 +15,7 @@ export const JS_FLAG = "document.documentElement.classList.add('js')";
 
 /**
  * @typedef {{ name: string, path: string }} Crumb
- * @typedef {{ launch: boolean, context: string, origin: string, data: any, assets: { css: string, js: string }, hasCapability?: boolean, analyticsDomain?: string|null }} Env
+ * @typedef {{ launch: boolean, context: string, origin: string, data: any, assets: { css: string, js: string, adminJs: string, authCallbackJs: string }, hasCapability?: boolean, analyticsDomain?: string|null }} Env
  */
 
 /** @param {Env} env @param {string} name */
@@ -95,7 +95,7 @@ function footer(env) {
   </div>
   <div class="wrap site-footer__legal">
     <p>© [YEAR] [LEGAL NAME]. Serving ${site.region}.</p>
-    <ul><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="/accessibility/">Accessibility</a></li></ul>
+    <ul><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="/accessibility/">Accessibility</a></li><li><a href="/admin/">Owner sign in</a></li></ul>
   </div>
   ${env.launch ? '' : html`<p class="wrap site-footer__note">Showcase edition: highlighted details are placeholders still to be confirmed, and work labelled Sample is illustrative.</p>`}
 </footer>`;
@@ -103,7 +103,7 @@ function footer(env) {
 
 /**
  * @param {Env} env
- * @param {{ path: string, title: string, description: string, crumbs?: Crumb[], body: any, jsonld?: object[], ogImage?: string, bodyClass?: string, noindex?: boolean, hero?: boolean }} p
+ * @param {{ path: string, title: string, description: string, crumbs?: Crumb[], body: any, jsonld?: object[], ogImage?: string, bodyClass?: string, noindex?: boolean, hero?: boolean, scripts?: string[] }} p
  */
 export function layout(env, p) {
   const crumbs = p.crumbs || [{ name: 'Home', path: '/' }];
@@ -144,6 +144,7 @@ ${og ? html`<meta property="og:image" content="${og}">` : ''}
 <link rel="stylesheet" href="${env.assets.css}">
 <script>${raw(JS_FLAG)}</script>
 <script type="module" src="${env.assets.js}"></script>
+${(p.scripts || []).map((s) => html`<script type="module" src="${s}"></script>`)}
 ${env.analyticsDomain ? html`<script defer data-domain="${env.analyticsDomain}" src="https://plausible.io/js/script.js"></script>` : ''}
 ${ld.map((o) => html`<script type="application/ld+json">${raw(JSON.stringify(o).replace(/</g, '\\u003c'))}</script>`)}
 </head>

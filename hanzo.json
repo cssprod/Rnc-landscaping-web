@@ -1,0 +1,50 @@
+{
+  "$schema": "https://hanzo.app/schema/hanzo.json",
+  "name": "cssprod-rnc-landscaping-web",
+  "framework": "static",
+  "build": {
+    "cwd": "site",
+    "command": "node build.mjs && node tools/check-all.mjs --no-build",
+    "output": "site/dist",
+    "nodeVersion": "22"
+  },
+  "base": {
+    "endpoint": "/v1/base",
+    "collections": {
+      "quotes": "rnc_quotes"
+    }
+  },
+  "iam": {
+    "issuer": "https://hanzo.ai",
+    "authorization_endpoint": "https://hanzo.ai/v1/iam/oauth/authorize",
+    "token_endpoint": "https://hanzo.ai/v1/iam/oauth/token",
+    "client_id": "mvee85560-apps",
+    "redirect_path": "/auth/callback",
+    "scope": "openid profile email"
+  },
+  "headers": [
+    {
+      "source": "/*",
+      "headers": {
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+        "X-Frame-Options": "DENY",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo=' https://plausible.io; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://hanzo.ai https://plausible.io; form-action 'self' mailto:; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+      }
+    },
+    {
+      "source": "/assets/build/*",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
+    },
+    {
+      "source": "/assets/fonts/*",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000"
+      }
+    }
+  ]
+}

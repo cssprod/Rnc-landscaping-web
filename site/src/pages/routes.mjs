@@ -296,6 +296,90 @@ export function routes(env) {
       });
     });
   }
+  /* ---------- Owner Inbox (Hanzo IAM + Hanzo Base) ---------- */
+  add('/admin/', () => layout(env, {
+    path: '/admin/', title: 'Owner Quotes Inbox | RNC Landscaping',
+    description: 'Sign in with Hanzo IAM to review, filter, update status and export incoming RNC Landscaping quote requests.',
+    crumbs: [HOME, { name: 'Owner inbox', path: '/admin/' }], bodyClass: 'is-admin', noindex: true, scripts: [env.assets.adminJs],
+    body: html`<div class="admin-page" data-admin-root>
+      <div class="aurora" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="page-head__inner admin-page__head"><!--crumbs--><h1 id="page-title">Owner quotes inbox</h1><p class="page-head__lede">Review incoming quote requests from Hanzo Base, track follow-up status and export leads to CSV.</p></div>
+        <section class="glass-card admin-auth" data-admin-signed-out aria-labelledby="admin-signin-h">
+          <span class="icon-tile">${icon('shield', { size: 22 })}</span>
+          <h2 id="admin-signin-h">Sign in with Hanzo</h2>
+          <p>Use your authorized Hanzo account to open the RNC Landscaping quote inbox. Authentication uses OIDC PKCE and keeps your session token in this browser tab only.</p>
+          <p class="admin-banner" data-admin-auth-error data-tone="error" role="alert" hidden></p>
+          <div class="admin-auth__actions">
+            <button type="button" class="btn btn--primary btn--lg" data-signin>${icon('shield', { size: 18 })}Sign in with Hanzo</button>
+            <a class="btn btn--secondary btn--lg" href="/quote/">View public quote form</a>
+          </div>
+          <noscript><p class="field__help">JavaScript is required for Hanzo IAM sign-in and loading quote records.</p></noscript>
+        </section>
+        <section class="admin-app" data-admin-app hidden aria-labelledby="admin-leads-h">
+          <div class="glass-card admin-bar">
+            <div>
+              <h2 id="admin-leads-h">Incoming quote requests</h2>
+              <p class="admin-bar__user">Signed in as <strong data-admin-user></strong></p>
+            </div>
+            <div class="admin-bar__actions">
+              <button type="button" class="btn btn--secondary btn--sm" data-refresh>Refresh</button>
+              <button type="button" class="btn btn--primary btn--sm" data-export-csv>${icon('download', { size: 16 })}Export CSV</button>
+              <button type="button" class="btn btn--plain btn--sm" data-signout>Sign out</button>
+            </div>
+          </div>
+          <div class="admin-stats chip-list" data-admin-stats role="group" aria-label="Filter quotes by status"></div>
+          <div class="filters glass-bar admin-filters">
+            <div class="filters__area">
+              <label for="admin-status-filter">Status</label>
+              <div class="select">
+                <select id="admin-status-filter">
+                  <option value="">All statuses</option>
+                  <option value="new">New</option>
+                  <option value="contacted">Contacted</option>
+                  <option value="quoted">Quoted</option>
+                  <option value="won">Won</option>
+                  <option value="archived">Archived</option>
+                </select>
+                ${icon('chevron', { size: 16 })}
+              </div>
+            </div>
+            <div class="admin-search">
+              <label for="admin-search">Search</label>
+              <input id="admin-search" type="search" placeholder="Name, area, service or notes…">
+            </div>
+            <p class="filters__count" role="status" aria-live="polite" data-admin-count></p>
+          </div>
+          <p class="admin-banner" role="status" aria-live="polite" data-admin-banner hidden></p>
+          <div class="admin-list" data-admin-list></div>
+        </section>
+      </div>
+    </div>`,
+  }));
+
+  add('/auth/callback/', () => layout(env, {
+    path: '/auth/callback/', title: 'Signing In | RNC Landscaping',
+    description: 'Completing Hanzo IAM OIDC PKCE sign-in for the RNC Landscaping owner quotes inbox.',
+    crumbs: [HOME, { name: 'Owner inbox', path: '/admin/' }, { name: 'Sign-in callback', path: '/auth/callback/' }],
+    bodyClass: 'is-admin', noindex: true, scripts: [env.assets.authCallbackJs],
+    body: html`<div class="admin-page">
+      <div class="aurora" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="page-head__inner admin-page__head"><!--crumbs--><h1 id="page-title">Completing sign-in</h1></div>
+        <div class="glass-card admin-auth">
+          <span class="icon-tile">${icon('shield', { size: 22 })}</span>
+          <p role="status" aria-live="polite" data-auth-status>Exchanging authorization code with Hanzo IAM and returning you to the quotes inbox…</p>
+          <div data-auth-error hidden>
+            <h2>Sign-in could not be completed</h2>
+            <p data-auth-error-msg></p>
+            <div class="admin-auth__actions"><a class="btn btn--primary" href="/admin/">Back to owner inbox</a></div>
+          </div>
+          <noscript><p>JavaScript is required to complete Hanzo IAM sign-in. <a href="/admin/">Return to owner inbox</a>.</p></noscript>
+        </div>
+      </div>
+    </div>`,
+  }));
+
   add('/404.html', () => {
     const p = pg('404');
     const tryIt = sec(p, 'try');

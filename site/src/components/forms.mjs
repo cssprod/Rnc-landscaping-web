@@ -1,9 +1,10 @@
 // @ts-check
 /**
- * Quote request form. There is no backend: the last step opens the visitor's
- * own email app with the request written out (mailto:), and shows the same
- * text with a Copy button in case no email app opens. Without JavaScript the
- * form submits as text/plain to mailto: with native validation.
+ * Quote request form. Submits JSON directly to same-origin Hanzo Base
+ * (/v1/base/collections/rnc_quotes/records) and displays a confirmation with
+ * the saved reference ID. Falls back gracefully to mailto: + copyable summary
+ * when offline, on local files, or if the network call fails. Without
+ * JavaScript the form submits as text/plain to mailto: with native validation.
  * Steps, labels, help and error text come from content/pages/quote.json
  * ([{ title, intro, fields: [{ name, type, label, help, required, options, errors }] }]).
  */
@@ -89,7 +90,11 @@ export function quoteForm(data, page) {
   const b = page?.buttons || {};
   const ready = page?.messages?.ready || {};
   const email = tok('EMAIL');
-  return html`<form class="quote-form glass-card" name="quote" method="post" action="mailto:${email}?subject=Free%20quote%20request" enctype="text/plain" data-stepper data-email="${email}" data-label-next="${b.next || 'Next'}" data-label-back="${b.back || 'Back'}" data-label-copied="${b.copied || 'Copied'}">
+  const okHeading = ready.heading || 'Quote request received';
+  const okBody = ready.body || 'We received your request and logged it in our quote inbox. We will follow up soon to discuss scope and next steps.';
+  const fbHeading = ready.fallbackHeading || 'Send your quote by email';
+  const fbBody = ready.fallbackBody || 'We could not reach our online quote inbox right now, so your request is ready to send by email instead. Open your email app below or copy the text below and email it to us.';
+  return html`<form class="quote-form glass-card" name="quote" method="post" action="mailto:${email}?subject=Free%20quote%20request" enctype="text/plain" data-stepper data-base-endpoint="/v1/base/collections/rnc_quotes/records" data-email="${email}" data-label-next="${b.next || 'Next'}" data-label-back="${b.back || 'Back'}" data-label-copied="${b.copied || 'Copied'}" data-label-submit="${b.submit || 'Send quote request'}">
   <ol class="stepper" data-stepper-progress>${steps.map((s, i) => html`<li data-step-label="${i}"${i === 0 ? raw(' class="is-current"') : ''}><span class="stepper__n">${i + 1}</span><span class="stepper__t">${s.title}</span></li>`)}</ol>
   <p class="vh" role="status" aria-live="polite" data-stepper-status></p>
   ${steps.map((s, i) => html`<fieldset class="step" data-step="${i}" id="step-${i + 1}">
@@ -98,16 +103,19 @@ export function quoteForm(data, page) {
     ${s.fields.map((f) => field(f, 'q'))}
     <div class="step__nav" data-step-nav></div>
   </fieldset>`)}
-  <div class="quote-form__submit" data-submit-row><button class="btn btn--primary btn--lg" type="submit">${icon('mail', { size: 18 })}${b.submit || 'Create my email'}</button><p class="field__help">Opens your email app. Nothing is sent until you press send.</p></div>
+  <div class="quote-form__submit" data-submit-row><button class="btn btn--primary btn--lg" type="submit" data-submit-btn>${icon('mail', { size: 18 })}<span>${b.submit || 'Send quote request'}</span></button><p class="field__help">Sent directly to RNC Landscaping. Email fallback is always available.</p></div>
   <div class="quote-ready" data-quote-ready hidden tabindex="-1">
-    <span class="icon-tile icon-tile--success">${icon('check', { size: 24 })}</span>
-    <h2>${ready.heading || 'Your email is ready to send'}</h2>
-    <p>${md(ready.body || 'Your email app should now show your request. If nothing opened, copy the request below and email it to us.')}</p>
+    <span class="icon-tile icon-tile--success" data-ready-icon>${icon('check', { size: 24 })}</span>
+    <h2 data-ready-heading-ok>${okHeading}</h2>
+    <h2 data-ready-heading-fallback hidden>${fbHeading}</h2>
+    <p class="quote-ready__ref" data-quote-ref-wrap hidden>Reference ID: <code data-quote-ref></code></p>
+    <p data-ready-body-ok>${md(okBody)}</p>
+    <p data-ready-body-fallback hidden>${md(fbBody)}</p>
     <label for="q-summary" class="quote-ready__label">Your request</label>
     <textarea id="q-summary" readonly rows="11" data-quote-summary></textarea>
     <div class="quote-ready__actions">
       <button type="button" class="btn btn--primary" data-copy>${icon('copy', { size: 18 })}<span data-copy-label>${b.copy || 'Copy request'}</span></button>
-      <a class="btn btn--secondary" href="mailto:${email}" data-mailto>${icon('mail', { size: 18 })}${b.reopen || 'Open email again'}</a>
+      <a class="btn btn--secondary" href="mailto:${email}" data-mailto>${icon('mail', { size: 18 })}<span data-mailto-label>${b.reopen || 'Send via email app'}</span></a>
       <button type="button" class="btn btn--plain" data-restart>${b.restart || 'Start over'}</button>
     </div>
   </div>

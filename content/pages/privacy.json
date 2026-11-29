@@ -20,7 +20,7 @@
       "id": "collect",
       "heading": "What we collect",
       "body": [
-        "When you request a quote, you send us an email from your own email app. It contains what you choose to include: your name, email address, phone (optional), organization (optional), property area and address (optional), project details and any photos you attach. This website does not collect or store what you type into the quote form, and we do not ask for payment information on this website."
+        "When you submit a quote request on this website (or send one via the email fallback), we collect the details you enter: your name, email address, phone (optional), organization (optional), property area and address (optional), service needs, timing and project details. We do not ask for payment information on this website."
       ]
     },
     {
@@ -41,7 +41,7 @@
       "id": "storage",
       "heading": "Where it is stored",
       "body": [
-        "Quote requests and messages arrive in our business email account. Our email and website hosting providers may store data outside Canada, including in the United States, where it may be subject to local laws. A list of these providers is available on request."
+        "Online quote submissions are stored in our hosted quote inbox (Hanzo Base) and reviewed by authorized RNC staff via Hanzo IAM sign-in; email fallback messages arrive in our business email account. Our hosting and email providers may store data outside Canada, including in the United States, where it may be subject to local laws. A list of these providers is available on request."
       ]
     },
     {
