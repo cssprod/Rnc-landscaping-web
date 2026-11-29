@@ -52,10 +52,19 @@ const minifyCss = (src) => src
   .trim();
 const css = minifyCss(`${tokens}\n${readFileSync(join(paths.site, 'src/styles/site.css'), 'utf8')}`);
 const js = readFileSync(join(paths.site, 'src/scripts/main.js'), 'utf8');
+const adminJs = readFileSync(join(paths.site, 'src/scripts/admin.js'), 'utf8');
+const authCallbackJs = readFileSync(join(paths.site, 'src/scripts/auth-callback.js'), 'utf8');
 const h = (/** @type {string} */ s) => createHash('sha256').update(s).digest('hex').slice(0, 10);
-const assets = { css: `/assets/build/site.${h(css)}.css`, js: `/assets/build/main.${h(js)}.js` };
+const assets = {
+  css: `/assets/build/site.${h(css)}.css`,
+  js: `/assets/build/main.${h(js)}.js`,
+  adminJs: `/assets/build/admin.${h(adminJs)}.js`,
+  authCallbackJs: `/assets/build/auth-callback.${h(authCallbackJs)}.js`,
+};
 writeFileSync(join(DIST, assets.css), css);
 writeFileSync(join(DIST, assets.js), js);
+writeFileSync(join(DIST, assets.adminJs), adminJs);
+writeFileSync(join(DIST, assets.authCallbackJs), authCallbackJs);
 
 /* ---- CSP: one policy for every path; its hash must match the inline JS flag ---- */
 const flagHash = `sha256-${createHash('sha256').update(JS_FLAG).digest('base64')}`;
@@ -107,7 +116,8 @@ const art = renderArt();
 for (const a of art) writeFileSync(join(DIST, 'assets', 'art', `${a.id}.svg`), a.svg);
 
 /* ---- sitemap, robots, manifest, headers ---- */
-const indexable = list.filter((r) => r.path !== '/404.html');
+const NOINDEX_PATHS = new Set(['/404.html', '/admin/', '/auth/callback/']);
+const indexable = list.filter((r) => !NOINDEX_PATHS.has(r.path));
 const today = new Date().toISOString().slice(0, 10);
 const smOrigin = origin || 'https://[DOMAIN]';
 writeFileSync(join(DIST, 'sitemap.xml'), finalizeTokens(`<?xml version="1.0" encoding="UTF-8"?>

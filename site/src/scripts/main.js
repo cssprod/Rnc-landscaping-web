@@ -3,7 +3,8 @@
 
 /* ---------- analytics (typed by event-schema.yaml; no-op unless a launch build turned Plausible on) ---------- */
 /** @typedef {import('../../event-schema').AnalyticsEvents} AnalyticsEvents */
-const hasPlausible = !!document.querySelector('script[data-domain][src*="plausible"]');
+const isBrowser = typeof document !== 'undefined' && typeof window !== 'undefined';
+const hasPlausible = isBrowser && !!document.querySelector('script[data-domain][src*="plausible"]');
 if (hasPlausible) {
   // @ts-ignore queue stub documented by Plausible
   window.plausible = window.plausible || function () { (window.plausible.q = window.plausible.q || []).push(arguments); };
@@ -13,11 +14,70 @@ if (hasPlausible) {
  * @param {K} name @param {AnalyticsEvents[K]} [props]
  */
 export function track(name, props) {
+  if (!isBrowser) return;
   // @ts-ignore
   const p = window.plausible;
   if (!hasPlausible || typeof p !== 'function') return;
   p(name, props && Object.keys(props).length ? { props } : {});
 }
+
+/**
+ * Build a Hanzo Base `rnc_quotes` record payload from collected form values.
+ * @param {Record<string, string>} vals
+ * @param {string} [sourcePage]
+ */
+export function buildQuotePayload(vals, sourcePage = '/quote/') {
+  const service = vals.services || vals.service || '';
+  const area = vals.areaOther || vals.area || '';
+  const extraNotes = [
+    vals.address ? `Address: ${vals.address}` : '',
+    vals.organization ? `Organization: ${vals.organization}` : '',
+    vals.contactPreference ? `Preferred contact: ${vals.contactPreference}` : '',
+  ].filter(Boolean);
+  const notes = extraNotes.length ? `${vals.details || ''}\n\n${extraNotes.join('\n')}`.trim() : (vals.details || '');
+  return {
+    name: vals.name || '',
+    email: vals.email || '',
+    phone: vals.phone || '',
+    area,
+    service,
+    property_type: vals.propertyType || vals.property_type || '',
+    timeline: vals.timing || vals.timeline || '',
+    budget: vals.budget || '',
+    notes,
+    status: 'new',
+    source_page: sourcePage,
+  };
+}
+
+/**
+ * Submit a quote payload to Hanzo Base (`rnc_quotes`). Returns the created record id, or null on error/offline.
+ * @param {string} endpoint
+ * @param {Record<string, string>} payload
+ * @param {typeof fetch} [fetchImpl]
+ */
+export async function submitQuoteRecord(endpoint, payload, fetchImpl = typeof fetch === 'function' ? fetch : undefined) {
+  if ((typeof location !== 'undefined' && location.protocol === 'file:') || typeof fetchImpl !== 'function') return null;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+  try {
+    const res = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+      signal: ctrl?.signal,
+    });
+    if (!res.ok) return null;
+    const rec = await res.json().catch(() => ({}));
+    return typeof rec?.id === 'string' && rec.id ? rec.id : 'submitted';
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+if (isBrowser) {
 document.addEventListener('click', (e) => {
   const a = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (e.target).closest('[data-track]'));
   if (!a) return;
@@ -163,12 +223,19 @@ function conditionals(form) {
   };
   form.addEventListener('change', sync); sync();
   const phone = /** @type {HTMLInputElement|null} */ (form.querySelector('[data-phone-error]'));
-  if (phone) {
+  const emailInput = /** @type {HTMLInputElement|null} */ (form.querySelector('input[name=email]'));
+  if (phone || emailInput) {
     const pref = () => /** @type {HTMLInputElement|null} */ (form.querySelector('input[name=contactPreference]:checked'))?.value;
-    const rule = () => { phone.required = pref() === 'phone'; };
+    const rule = () => {
+      const p = pref();
+      if (phone) phone.required = p === 'phone';
+      if (emailInput) emailInput.required = p === 'email';
+    };
     form.addEventListener('change', rule); rule();
-    const f = /** @type {HTMLElement} */ (phone.closest('[data-field]'));
-    if (f) f.dataset.msg = phone.dataset.phoneError || '';
+    if (phone) {
+      const f = /** @type {HTMLElement|null} */ (phone.closest('[data-field]'));
+      if (f) f.dataset.msg = phone.dataset.phoneError || '';
+    }
   }
 }
 /** @param {Element} root */
@@ -184,7 +251,7 @@ function liveFix(form) {
   form.addEventListener('change', (e) => { const f = /** @type {HTMLElement} */ (e.target).closest('[data-field]'); if (f?.classList.contains('has-error')) fieldValid(f); });
 }
 
-/* ---------- quote stepper: builds an email, nothing is sent from this site ---------- */
+/* ---------- quote stepper: posts to Hanzo Base (rnc_quotes) with mailto: fallback ---------- */
 const quote = /** @type {HTMLFormElement|null} */ (document.querySelector('form[data-stepper]'));
 if (quote) {
   quote.noValidate = true; liveFix(quote); conditionals(quote);
@@ -192,11 +259,22 @@ if (quote) {
   const progress = /** @type {HTMLElement} */ (quote.querySelector('[data-stepper-progress]'));
   const status = /** @type {HTMLElement} */ (quote.querySelector('[data-stepper-status]'));
   const submitRow = /** @type {HTMLElement} */ (quote.querySelector('[data-submit-row]'));
+  const submitBtn = /** @type {HTMLButtonElement|null} */ (quote.querySelector('[data-submit-btn]'));
+  const submitLabel = /** @type {HTMLElement|null} */ (submitBtn?.querySelector('span') || null);
   const ready = /** @type {HTMLElement} */ (quote.querySelector('[data-quote-ready]'));
+  const refWrap = /** @type {HTMLElement|null} */ (quote.querySelector('[data-quote-ref-wrap]'));
+  const refEl = /** @type {HTMLElement|null} */ (quote.querySelector('[data-quote-ref]'));
+  const okHeading = /** @type {HTMLElement|null} */ (quote.querySelector('[data-ready-heading-ok]'));
+  const fbHeading = /** @type {HTMLElement|null} */ (quote.querySelector('[data-ready-heading-fallback]'));
+  const okBody = /** @type {HTMLElement|null} */ (quote.querySelector('[data-ready-body-ok]'));
+  const fbBody = /** @type {HTMLElement|null} */ (quote.querySelector('[data-ready-body-fallback]'));
+  const copyBtn = /** @type {HTMLButtonElement|null} */ (quote.querySelector('[data-copy]'));
   const summary = /** @type {HTMLTextAreaElement} */ (quote.querySelector('[data-quote-summary]'));
   const mailto = /** @type {HTMLAnchorElement} */ (quote.querySelector('[data-mailto]'));
+  const mailtoLabel = /** @type {HTMLElement|null} */ (mailto?.querySelector('[data-mailto-label]') || null);
+  const endpoint = quote.dataset.baseEndpoint || '/v1/base/collections/rnc_quotes/records';
   const to = /^\[/.test(quote.dataset.email || '') ? '' : (quote.dataset.email || '');
-  let current = 0, started = false;
+  let current = 0, started = false, submitting = false;
   const pre = new URLSearchParams(location.search).get('service');
   if (pre) { const r = /** @type {HTMLInputElement|null} */ (quote.querySelector(`input[name=services][value="${CSS.escape(pre)}"], input[name=service][value="${CSS.escape(pre)}"]`)); if (r) r.checked = true; }
   quote.classList.add('is-stepped');
@@ -223,44 +301,63 @@ if (quote) {
     if (e.key === 'Enter' && t.tagName === 'INPUT' && current < steps.length - 1) { e.preventDefault(); /** @type {HTMLButtonElement} */ (steps[current].querySelector('[data-next]')).click(); }
   });
 
-  /** Plain-text request built from the visible labels of every answered field. */
-  const compose = () => {
+  /** Read the current values from the quote form for both Hanzo Base JSON and email fallback. */
+  const collect = () => {
     const lines = ['Free quote request', ''];
-    let subjectSvc = '', subjectArea = '';
+    /** @type {Record<string, string>} */ const vals = {};
     for (const f of /** @type {HTMLElement[]} */ ([...quote.querySelectorAll('[data-field]')])) {
       if (f.closest('[data-show-when]')?.hasAttribute('hidden')) continue;
+      const key = f.dataset.field || '';
       const label = f.dataset.summary || '';
       const picked = /** @type {HTMLInputElement[]} */ ([...f.querySelectorAll('input:checked')]).map((i) => i.closest('label')?.querySelector('.choice__label')?.textContent?.trim() || i.value);
       const sel = /** @type {HTMLSelectElement|null} */ (f.querySelector('select'));
       const txt = /** @type {HTMLInputElement|HTMLTextAreaElement|null} */ (f.querySelector('input:not([type=radio]):not([type=checkbox]), textarea'));
       const value = picked.length ? picked.join(', ') : sel ? (sel.value ? sel.selectedOptions[0].textContent?.trim() || '' : '') : (txt?.value.trim() || '');
       if (!value) continue;
-      if (/^(services|service)$/.test(f.dataset.field || '')) subjectSvc = value;
-      if (f.dataset.field === 'area') subjectArea = value;
-      if (f.dataset.field === 'areaOther') subjectArea = value;
+      if (key) vals[key] = value;
       if (txt?.tagName === 'TEXTAREA') lines.push('', `${label}:`, value, '');
       else lines.push(`${label}: ${value}`);
     }
+    const payload = buildQuotePayload(vals, `${location.pathname}${location.search}`);
     lines.push('', 'Sent from the quote form on the RNC Landscaping website.');
-    const subject = `Free quote request${subjectSvc ? `: ${subjectSvc}` : ''}${subjectArea ? ` in ${subjectArea}` : ''}`;
-    return { subject, body: lines.join('\n').replace(/\n{3,}/g, '\n\n') };
+    const subject = `Free quote request${payload.service ? `: ${payload.service}` : ''}${payload.area ? ` in ${payload.area}` : ''}`;
+    return { subject, body: lines.join('\n').replace(/\n{3,}/g, '\n\n'), payload };
   };
 
   let sent = false;
-  quote.addEventListener('submit', (e) => {
+  quote.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (submitting) return;
     for (let i = 0; i < steps.length; i++) if (!validateAll(steps[i])) { show(i, false); validateAll(steps[i]); return; }
-    const { subject, body } = compose();
-    const href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    summary.value = `Subject: ${subject}\n\n${body}`;
+    submitting = true;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.setAttribute('aria-busy', 'true'); }
+    if (submitLabel) submitLabel.textContent = 'Sending…';
+    const { subject, body, payload } = collect();
+    const refId = await submitQuoteRecord(endpoint, payload);
+    submitting = false;
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.removeAttribute('aria-busy'); }
+    if (submitLabel) submitLabel.textContent = quote.dataset.labelSubmit || 'Send quote request';
+
+    const ok = !!refId;
+    const href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(ok ? `Reference ID: ${refId}\n\n${body}` : body)}`;
+    summary.value = `${ok ? `Reference ID: ${refId}\n` : ''}Subject: ${subject}\n\n${body}`;
     mailto.href = href;
+    if (refWrap && refEl) { refWrap.hidden = !ok; refEl.textContent = refId || ''; }
+    if (okHeading) okHeading.hidden = !ok;
+    if (fbHeading) fbHeading.hidden = ok;
+    if (okBody) okBody.hidden = !ok;
+    if (fbBody) fbBody.hidden = ok;
+    if (copyBtn) { copyBtn.classList.toggle('btn--primary', ok); copyBtn.classList.toggle('btn--secondary', !ok); }
+    mailto.classList.toggle('btn--primary', !ok);
+    mailto.classList.toggle('btn--secondary', ok);
+    if (mailtoLabel) mailtoLabel.textContent = ok ? 'Also send via email' : 'Open email app';
+
     if (!sent) track('quote_step_completed', { step: steps.length });
     sent = true;
     track('quote_submitted', { service: /** @type {any} */ ((/** @type {HTMLInputElement[]} */ ([...quote.querySelectorAll('input[name=services]:checked, input[name=service]:checked')])).length === 1 ? /** @type {HTMLInputElement} */ (quote.querySelector('input[name=services]:checked, input[name=service]:checked')).value : 'not-sure') });
     steps.forEach((s) => { s.hidden = true; });
     progress.hidden = true; submitRow.hidden = true; ready.hidden = false;
     ready.focus();
-    location.href = href;
   });
   quote.querySelector('[data-copy]')?.addEventListener('click', async (e) => {
     const btn = /** @type {HTMLButtonElement} */ (e.currentTarget);
@@ -272,8 +369,10 @@ if (quote) {
   });
   quote.querySelector('[data-restart]')?.addEventListener('click', () => {
     quote.reset(); sent = false; ready.hidden = true; progress.hidden = false;
+    if (refWrap) refWrap.hidden = true;
     quote.querySelectorAll('[data-show-when]').forEach((g) => { /** @type {HTMLElement} */ (g).hidden = true; });
     show(0, true);
   });
   show(0, false);
+}
 }

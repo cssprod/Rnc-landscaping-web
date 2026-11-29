@@ -1,11 +1,11 @@
 {
-  "_notes": "Four-step quote request. The website stores nothing: the last step opens the visitor's own email app with the request written out (mailto), and a copy-able summary is shown in case no email app opens. 'steps' defines fields; 'messages' covers form-level states. Field names are stable.",
+  "_notes": "Four-step quote request. Submits directly to RNC's Hanzo Base quote inbox (/v1/base/collections/rnc_quotes/records) with reference ID confirmation and a mailto: + copyable summary fallback when offline or without JavaScript. 'steps' defines fields; 'messages' covers form-level states. Field names are stable.",
   "seo": {
     "title": "Get a Free Landscaping Quote | RNC Landscaping Victoria",
     "description": "Tell us about your property and project in a few short steps and RNC Landscaping will follow up to arrange your free quote anywhere in Greater Victoria."
   },
   "h1": "Get a free quote",
-  "lede": "Four short steps, then your email app opens with everything written out, ready to send. A quote costs nothing and comes with no obligation.",
+  "lede": "Four short steps to send your request directly to our team, with an email copy available anytime. A quote costs nothing and comes with no obligation.",
   "aside": {
     "image": "quote-aside",
     "heading": "What happens next",
@@ -241,7 +241,7 @@
           }
         }
       ],
-      "intro": "Photos help a lot: you can attach them to the email before you send it."
+      "intro": "Share any site details, measurements or tender requirements. You can also send photos by email once we follow up."
     },
     {
       "id": "contact",
@@ -262,14 +262,14 @@
         {
           "name": "email",
           "type": "email",
-          "label": "Email (optional)",
+          "label": "Email",
           "required": false,
           "autocomplete": "email",
           "errors": {
-            "required": "Enter your email address.",
+            "required": "Enter your email address, or choose Phone.",
             "format": "Enter an email address like name@example.com."
           },
-          "help": "We reply to the address you send from. Add another if you prefer."
+          "help": "Where we should send your written quote (required if you prefer email)."
         },
         {
           "name": "phone",
@@ -310,23 +310,25 @@
           "maxLength": 120
         }
       ],
-      "intro": "Nothing is sent until you press send in your email app. We use these details only to reply to your request, as set out in the [privacy policy](/privacy/)."
+      "intro": "We send your request straight to RNC Landscaping and give you a reference number right away. We use these details only to reply to your request, as set out in the [privacy policy](/privacy/)."
     }
   ],
   "buttons": {
     "next": "Next",
     "back": "Back",
-    "submit": "Create my email",
+    "submit": "Send quote request",
     "copy": "Copy request",
     "copied": "Copied",
-    "reopen": "Open email again",
+    "reopen": "Send via email app",
     "restart": "Start over"
   },
   "messages": {
     "errorSummary": "There is a problem with {count} field(s). Fix the items below and try again.",
     "ready": {
-      "heading": "Your email is ready to send",
-      "body": "Your email app should now show your request, addressed to [EMAIL]. Attach any photos, then press send. If nothing opened, copy the request below and email it to us, or call [PHONE]."
+      "heading": "Quote request received",
+      "body": "We received your request and logged it in our quote inbox. We will follow up to discuss scope and next steps, or you can call [PHONE] anytime.",
+      "fallbackHeading": "Send your quote by email",
+      "fallbackBody": "We could not reach our online quote inbox right now, so your request is ready to send by email instead. Open your email app below or copy the request and send it to [EMAIL], or call [PHONE]."
     },
     "noJs": "Without JavaScript, this form opens your email app with your answers as plain text."
   },

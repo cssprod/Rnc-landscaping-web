@@ -16,10 +16,8 @@ jobs:
         run: node ../brand/build-tokens.mjs --check && node ../brand/check-contrast.mjs
       - name: Build (showcase) and static checks
         run: node tools/check-all.mjs
-      - name: Browser tests
-        run: |
-          npx --yes playwright install --with-deps chromium
-          npx --yes -p playwright playwright test
+      - name: Site test suite
+        run: node --test tests/site.spec.mjs
       - name: Launch gate (expected to fail until tokens are filled)
         run: SITE_MODE=launch node build.mjs
         continue-on-error: true

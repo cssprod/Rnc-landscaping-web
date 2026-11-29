@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 export const DIST = resolve(new URL('../dist', import.meta.url).pathname);
 /** @param {string} [ext] */
 export function files(ext = '.html') {
-  return readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith(ext) && statSync(join(DIST, f)).isFile() && !f.startsWith('admin/'));
+  return readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith(ext) && statSync(join(DIST, f)).isFile());
 }
 /** @param {string} f */
 export const read = (f) => readFileSync(join(DIST, f), 'utf8');
